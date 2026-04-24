@@ -3,6 +3,8 @@
 volatile float ratio = 1.0f; 
 const int THRESHOLD = 800; // Umbral (sobre el nivel de silencio de 2048)
 int ratio_buttons[4]={12,13,14,15};
+const float ATTACK = 0.01f; 
+const float RELEASE = 0.001f;
 
 int main(void){
     pwm_audio_init();
@@ -33,21 +35,22 @@ void TIM3_IRQHandler(void) {
         int32_t abs_sample;
         if (sample < 0) abs_sample = -sample; // Si es negativo, lo invertimos para hacerlo positivo
          else abs_sample = sample;  // Si ya es positivo o cero, lo dejamos igual
+        // SEGUIDOR DE ENVOLVENTE
+        if((float)abs_sample > envelope) evelope += ATTACK * ((float)abs_sample - evelope); //ATACK
+        else evelope += RELEASE * ((float)abs_sample - evelope); //RELEASE
+        // CALCULO GAIN REDUCTION
+        float gain = 1.0f // GU
 
-        // LOGICA DE COMPRESIÓN
-        if (abs_sample > THRESHOLD) {
-            int32_t exceso = abs_sample - THRESHOLD;
-            // reduzco el exceso según el ratio
-            int32_t exceso_comprimido = (int32_t)(exceso / ratio);
-            int32_t nueva_amplitud = THRESHOLD + exceso_comprimido;
-
-            // mantengo el signo original de la muestra
-            if (sample < 0) sample = -nueva_amplitud;
-            else sample = nueva_amplitud;
+        if (envelope > THRESHOLD){
+            float over_threshold = envelope - THRESHOLD; //calculo exceso del umbral
+            float over3h_compress = over_threshold / ratio; //reducción segun ratio
+            float envolvente_final = THRESHOLD + ever3h_compress; //calculo de envolvente final total
+            gain = envolvente_final / envelope;
         }
-
+        //Aplico el GR
+        int32_t output_sample = (int32_t) ((float)sample*gain);
         // Recentro y convierto a 8b
         // (sample + 2048)  devuelve al rango 0-4095, >> 4 nos da 0-255
-        TIM2->CCR1 = (uint8_t)((sample + 2048) >> 4);
+        TIM2->CCR1 = (uint8_t)((output_sample + 2048) >> 4);
     }
 }
